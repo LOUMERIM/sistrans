@@ -1,0 +1,15 @@
+node_modules/
+.angular/
+bin/
+.gradle/
+build/
+dist/
+build/tmp/
+.vscode/
+.idea/
+
+# Variáveis locais da stack Docker (contêm segredos — não versionar)
+.env
+
+# Toolchains portateis baixados no CI (Node/JDK)
+.toolchains/

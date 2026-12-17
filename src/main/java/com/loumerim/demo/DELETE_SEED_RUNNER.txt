@@ -1,0 +1,8 @@
+SeedSolicitantesRunner.java foi REMOVIDO.
+
+Os hashes BCrypt agora são reais e verificados na nova V1__init_schema.sql:
+- godmin / godsecret (SUPER_ADMIN)
+- secretario.ti / secretario123 (SOLICITANTE, pode solicitar)
+- estagiario.ti / estagio123 (SOLICITANTE, não pode solicitar)
+
+DELETE o arquivo: src/main/java/com/loumerim/demo/SeedSolicitantesRunner.java

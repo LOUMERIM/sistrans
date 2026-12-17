@@ -1,0 +1,31 @@
+# =====================================================================
+#  Override de PRODUÇÃO — endurecimento da auditoria.
+#  Uso:
+#    docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
+#
+#  Aplica:
+#    - TLS na borda (nginx termina HTTPS; HTTP redireciona; HSTS ativo).
+#    - Swagger/OpenAPI desligado (SWAGGER_ENABLED=false).
+#    - Backend NÃO exposto externamente (a base já liga a porta só a 127.0.0.1).
+#
+#  Pré-requisitos no .env de produção:
+#    - JWT_SECRET forte  (openssl rand -base64 48)
+#    - DB_PASSWORD / TRACCAR_PASSWORD trocados
+#    - APP_INITIAL_ADMIN_PASSWORD definido (troca a senha do godmin)
+#    - WEB_PORT=80  (a base publica HTTP na 80; este override adiciona a 443)
+#    - certificado em docker/certs/{fullchain.pem,privkey.pem}
+#    - (recomendado) NOMINATIM_URL / OSRM_URL apontando para instâncias internas
+# =====================================================================
+
+services:
+
+  frontend:
+    volumes:
+      - ./docker/nginx.prod.conf:/etc/nginx/conf.d/default.conf:ro,z
+      - ./docker/certs:/etc/nginx/certs:ro,z
+    ports:
+      - "443:443"
+
+  backend:
+    environment:
+      SWAGGER_ENABLED: "false"

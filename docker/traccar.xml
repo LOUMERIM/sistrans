@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE properties SYSTEM 'http://java.sun.com/dtd/properties.dtd'>
+
+<!--
+  Config do Traccar para o SisTran (desenvolvimento).
+  Baseado no traccar.xml padrão da imagem 6.5 (banco H2 em ./data, persistido
+  no volume traccar-data) + habilita o auto-cadastro só para criar o 1º usuário
+  admin via API REST. Os demais padrões o Traccar carrega sozinho do classpath.
+
+  Produção: troque web.registration para 'false' após criar o admin e, de
+  preferência, aponte database.* para um PostgreSQL dedicado.
+-->
+<properties>
+
+    <entry key='database.driver'>org.h2.Driver</entry>
+    <entry key='database.url'>jdbc:h2:./data/database</entry>
+    <entry key='database.user'>sa</entry>
+    <entry key='database.password'></entry>
+
+    <!-- SEC-04: auto-registro DESLIGADO (senão qualquer um cria conta admin e
+         acessa o GPS). O admin já existe no volume traccar-data. Para criar o
+         1º admin numa instalação NOVA: ligue temporariamente para 'true',
+         crie o admin e volte para 'false'. Não exponha a porta 8082 externamente. -->
+    <entry key='web.registration'>false</entry>
+
+</properties>

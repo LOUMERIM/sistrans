@@ -1,0 +1,43 @@
+# =====================================================================
+#  Backend — Spring Boot 3.2.5 / Java 17 (build multi-stage)
+# =====================================================================
+#  Stage 1: compila o projeto com Gradle e gera o jar executável.
+#  Stage 2: imagem enxuta só com o JRE + o jar.
+# ---------------------------------------------------------------------
+
+# ---------- Stage 1: build ----------
+FROM gradle:8.5-jdk17 AS build
+WORKDIR /app
+
+# Copia primeiro os arquivos de build para aproveitar o cache de dependências
+COPY build.gradle settings.gradle ./
+COPY gradle ./gradle
+
+# Baixa as dependências (camada cacheável — só refaz se o build.gradle mudar)
+RUN gradle dependencies --no-daemon > /dev/null 2>&1 || true
+
+# Copia o código-fonte e compila o jar executável (pula os testes no build da imagem;
+# os testes rodam no estágio "test" do pipeline de CI)
+COPY src ./src
+RUN gradle bootJar --no-daemon -x test
+
+# Normaliza o nome do artefato (ignora o "-plain.jar" não executável)
+RUN cp "$(ls build/libs/*.jar | grep -v plain | head -n1)" /app/app.jar
+
+# ---------- Stage 2: runtime ----------
+FROM eclipse-temurin:17-jre AS runtime
+WORKDIR /app
+
+# Usuário sem privilégios (boa prática: não rodar como root)
+RUN useradd -r -u 1001 -m spring
+USER spring
+
+COPY --from=build /app/app.jar app.jar
+
+EXPOSE 8080
+
+# Diretório de saída da exportação CSV (BackupController/BackupService) —
+# arquivos são gerados sob demanda e baixados na hora, não precisam persistir.
+VOLUME ["/app/backups"]
+
+ENTRYPOINT ["java", "-XX:MaxRAMPercentage=75.0", "-jar", "app.jar"]

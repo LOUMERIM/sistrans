@@ -1,0 +1,49 @@
+# =====================================================================
+#  Geo INTERNO (SEC-06 / LGPD art. 33) — Nominatim + OSRM próprios, para NÃO
+#  enviar endereços de viagem a servidores públicos no exterior.
+#
+#  Uso:
+#    docker compose -f docker-compose.yml -f docker-compose.geo.yml up -d
+#  e no .env aponte o backend para eles:
+#    NOMINATIM_URL=http://nominatim:8080
+#    OSRM_URL=http://osrm:5000
+#
+#  ATENÇÃO — é infraestrutura "pesada": exige baixar o extrato do OpenStreetMap
+#  e processá-lo (a 1ª subida do Nominatim importa os dados e pode levar horas).
+#  Extrato da sua região, do Geofabrik (o exemplo usa a região Norte; troque por sudeste, sul etc.). Ver
+#  docs/GEO-INTERNO.md para o passo a passo (inclui o pré-processamento do OSRM).
+# =====================================================================
+
+services:
+
+  # --- Nominatim (geocodificação de endereços) ---
+  nominatim:
+    image: mediagis/nominatim:4.4
+    container_name: sistrans-nominatim
+    environment:
+      # Importa este extrato na 1ª subida (troque "norte" pela sua região).
+      PBF_URL: https://download.geofabrik.de/south-america/brazil/norte-latest.osm.pbf
+      REPLICATION_URL: https://download.geofabrik.de/south-america/brazil/norte-updates/
+      NOMINATIM_PASSWORD: ${NOMINATIM_DB_PASSWORD:-troque-esta-senha}
+    shm_size: 1gb
+    volumes:
+      - nominatim-data:/var/lib/postgresql/14/main
+    ports:
+      - "127.0.0.1:8091:8080"   # local; o backend usa http://nominatim:8080 na rede
+    networks: [sistrans-net]
+
+  # --- OSRM (cálculo de rota) ---
+  # Requer dados pré-processados (osrm-extract/partition/customize) montados em
+  # ./docker/osrm-data — ver docs/GEO-INTERNO.md.
+  osrm:
+    image: osrm/osrm-backend:latest
+    container_name: sistrans-osrm
+    command: osrm-routed --algorithm mld /data/norte-latest.osrm
+    volumes:
+      - ./docker/osrm-data:/data:z
+    ports:
+      - "127.0.0.1:5000:5000"   # local; o backend usa http://osrm:5000 na rede
+    networks: [sistrans-net]
+
+volumes:
+  nominatim-data:

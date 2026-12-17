@@ -1,0 +1,128 @@
+# =====================================================================
+#  SisTran — stack completa para desenvolvimento/demonstração
+#  Sobe: PostgreSQL + backend (Spring Boot) + frontend (Angular/nginx)
+#
+#  Uso:
+#    cp .env.example .env      # ajuste as variáveis (opcional)
+#    docker compose up --build
+#    Front:  http://localhost         (porta 80)
+#    API:    http://localhost/api     (via reverse-proxy do nginx)
+# =====================================================================
+
+services:
+
+  # ---------------- Banco de dados ----------------
+  db:
+    image: postgres:16-alpine
+    container_name: sistrans-db
+    environment:
+      POSTGRES_DB: ${DB_NAME:-transporte_db}
+      POSTGRES_USER: ${DB_USER:-postgres}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-12345}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-postgres} -d ${DB_NAME:-transporte_db}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks: [sistrans-net]
+    # Exponha só se precisar acessar o banco pela máquina host (ex.: pgAdmin):
+    # ports: ["5432:5432"]
+
+  # ---------------- Backend (API) ----------------
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile.backend
+    image: sistrans-backend:local
+    container_name: sistrans-backend
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      # Sobrescreve o application.properties via variáveis (relaxed binding do Spring).
+      # Aponta para o serviço "db" da rede interna em vez de localhost.
+      SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/${DB_NAME:-transporte_db}
+      SPRING_DATASOURCE_USERNAME: ${DB_USER:-postgres}
+      SPRING_DATASOURCE_PASSWORD: ${DB_PASSWORD:-12345}
+      # SEC-01/SEC-02: sem segredo padrão. Defina JWT_SECRET no .env; se vazio, o
+      # backend usa chave EFÊMERA (dev) e avisa no log.
+      APP_JWT_SECRET: ${JWT_SECRET:-}
+      # SEC-02: em produção, define a senha real do admin (godmin) na subida.
+      APP_INITIAL_ADMIN_PASSWORD: ${APP_INITIAL_ADMIN_PASSWORD:-}
+      # Origens permitidas pelo CORS. Deve incluir a URL pela qual o navegador
+      # acessa o front (nginx). Ajuste no .env para o domínio real em produção.
+      APP_CORS_ALLOWED_ORIGINS: ${CORS_ORIGINS:-http://localhost:8080,http://localhost:4200}
+      # SEC-05: Swagger/OpenAPI — defina SWAGGER_ENABLED=false em produção.
+      SWAGGER_ENABLED: ${SWAGGER_ENABLED:-true}
+      # SEC-06 (LGPD art.33): aponte para instâncias internas em produção.
+      NOMINATIM_URL: ${NOMINATIM_URL:-https://nominatim.openstreetmap.org}
+      OSRM_URL: ${OSRM_URL:-https://router.project-osrm.org}
+      # SEC-07/SEC-12: retenção dos pontos de GPS (dias).
+      RASTREAMENTO_RETENCAO_DIAS: ${RASTREAMENTO_RETENCAO_DIAS:-180}
+      # Traccar (rastreamento) — dentro da rede do compose é resolvido por nome.
+      APP_TRACCAR_ENABLED: ${TRACCAR_ENABLED:-true}
+      APP_TRACCAR_BASE_URL: ${TRACCAR_BASE_URL:-http://traccar:8082}
+      APP_TRACCAR_OSMAND_URL: ${TRACCAR_OSMAND_URL:-http://traccar:5055}
+      APP_TRACCAR_USUARIO: ${TRACCAR_USER:-admin@sistrans.local}
+      APP_TRACCAR_SENHA: ${TRACCAR_PASSWORD:-sistrans123}
+    volumes:
+      - backups:/app/backups
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c 'echo > /dev/tcp/localhost/8080' 2>/dev/null || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 40s
+    networks: [sistrans-net]
+    # SEC-05/HTTPS: a porta do backend fica ligada só a 127.0.0.1 — acessível na
+    # PRÓPRIA máquina (ex.: Swagger em http://localhost:8090/swagger-ui.html),
+    # mas NÃO exposta à rede/externamente. Em produção, deixe SWAGGER_ENABLED=false.
+    ports: ["127.0.0.1:${BACKEND_PORT:-8090}:8080"]
+
+  # ---------------- Traccar (motor de rastreamento GPS) ----------------
+  # Recebe as posições do app do motorista (protocolo OsmAnd na porta 5055) e
+  # guarda o histórico. O SisTran NÃO usa a interface do Traccar — apenas consome
+  # a API REST dele (porta 8082). Dados persistidos no volume traccar-data.
+  traccar:
+    image: traccar/traccar:6.5
+    container_name: sistrans-traccar
+    ports:
+      - "${TRACCAR_WEB_PORT:-8082}:8082"   # API REST (e UI, que não usamos)
+      - "5055:5055"                         # protocolo OsmAnd/Traccar Client (app → Traccar)
+    volumes:
+      - ./docker/traccar.xml:/opt/traccar/conf/traccar.xml:ro,z
+      - traccar-data:/opt/traccar/data
+      - traccar-logs:/opt/traccar/logs
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8082/api/server >/dev/null 2>&1 || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    networks: [sistrans-net]
+
+  # ---------------- Frontend (SPA + nginx) ----------------
+  frontend:
+    build:
+      context: .
+      dockerfile: Dockerfile.frontend
+    image: sistrans-frontend:local
+    container_name: sistrans-frontend
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - "${WEB_PORT:-80}:80"
+    networks: [sistrans-net]
+
+volumes:
+  pgdata:
+  backups:
+  traccar-data:
+  traccar-logs:
+
+networks:
+  sistrans-net:
+    driver: bridge

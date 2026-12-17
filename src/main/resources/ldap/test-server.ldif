@@ -1,0 +1,42 @@
+# ============================================================
+# Base de teste para o LDAP embutido (simula um Active Directory)
+# Usada só em desenvolvimento — ver spring.ldap.embedded.* no
+# application.properties. Quando o AD real da organização estiver
+# disponível, este arquivo deixa de ser usado.
+#
+# Usuários de teste (login / senha):
+#   admin1        / admin123
+#   gestor.frota  / gestor123
+# ============================================================
+
+dn: dc=deslocatms,dc=local
+objectClass: top
+objectClass: domain
+dc: deslocatms
+
+dn: ou=people,dc=deslocatms,dc=local
+objectClass: top
+objectClass: organizationalUnit
+ou: people
+
+dn: uid=admin1,ou=people,dc=deslocatms,dc=local
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: inetOrgPerson
+uid: admin1
+cn: Admin Um
+sn: Um
+mail: admin1@deslocatms.local
+userPassword: admin123
+
+dn: uid=gestor.frota,ou=people,dc=deslocatms,dc=local
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: inetOrgPerson
+uid: gestor.frota
+cn: Gestor da Frota
+sn: Frota
+mail: gestor.frota@deslocatms.local
+userPassword: gestor123

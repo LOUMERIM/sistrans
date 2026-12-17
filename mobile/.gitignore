@@ -1,0 +1,27 @@
+# Dependências
+node_modules/
+
+# Expo
+.expo/
+dist/
+web-build/
+expo-env.d.ts
+
+# Pastas nativas geradas por "expo prebuild" (recrie com prebuild; não versionar
+# até decidir a estratégia de build). Remova estas linhas se for versioná-las.
+/android/
+/ios/
+
+# Ambiente
+.env
+.env.local
+
+# Build / assinatura
+*.apk
+*.aab
+*.keystore
+*.jks
+
+# Sistema
+.DS_Store
+*.log

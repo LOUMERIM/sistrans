@@ -1,0 +1,32 @@
+# Mantém o contexto de build enxuto e evita vazar artefatos locais para a imagem
+.git
+.gitignore
+.gitlab-ci.yml
+.github
+
+# Dependências e artefatos (reconstruídos dentro da imagem)
+node_modules
+dist
+.angular
+build
+bin
+.gradle
+
+# Ambiente local (o application.properties É necessário no jar; as variáveis do
+# compose apenas sobrescrevem banco/JWT em runtime — ver DOCKER.md)
+.env
+
+# Docker / docs (não precisam ir para o contexto de imagem)
+docker-compose.yml
+Dockerfile.backend
+Dockerfile.frontend
+DOCKER.md
+README.md
+HELP.md
+output.txt
+
+# IDE / SO
+.vscode
+.idea
+*.iml
+.DS_Store

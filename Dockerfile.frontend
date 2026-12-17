@@ -1,0 +1,51 @@
+# =====================================================================
+#  Frontend — Angular 17 servido por nginx (build multi-stage)
+# =====================================================================
+#  Stage 1: instala dependências e gera o bundle de produção.
+#  Stage 2: nginx enxuto servindo os estáticos + reverse-proxy do /api.
+# ---------------------------------------------------------------------
+
+# ---------- Stage 1: build ----------
+FROM node:20-alpine AS build
+WORKDIR /app
+
+# npm ci usa o package-lock.json — camada cacheável enquanto as deps não mudam
+COPY package.json package-lock.json ./
+RUN npm ci
+
+# Copia o restante do projeto necessário ao build do Angular
+COPY angular.json tsconfig.json tsconfig.app.json ./
+COPY src ./src
+
+# Build de produção (usa src/environment/environment.prod.ts → apiUrl '/api')
+RUN npm run build
+
+# ---------- Stage 2: runtime ----------
+FROM nginx:1.27-alpine AS runtime
+
+# Script de boot que averigua qual é o SO do container e escreve o IP do resolver no nginx.conf. 
+COPY docker/nginx.conf /etc/nginx/conf.d/default.conf
+RUN sed -i 's/\r$//' /etc/nginx/conf.d/default.conf
+
+# (checkout com CRLF → shebang "#!/bin/sh\r" → interpretador não encontrado).
+RUN printf '%s\n' \
+      '#!/bin/sh' \
+      'set -e' \
+      'resolver_ip="$(awk '\''/^nameserver/ { print $2; exit }'\'' /etc/resolv.conf)"' \
+      ': "${resolver_ip:=127.0.0.11}"' \
+      'echo "resolver ${resolver_ip} valid=10s ipv6=off;" > /etc/nginx/conf.d/00-resolver.conf' \
+      'echo "[15-resolver] usando resolver ${resolver_ip}"' \
+      > /docker-entrypoint.d/15-resolver.sh \
+ && chmod +x /docker-entrypoint.d/15-resolver.sh
+
+# O builder "application" do Angular 17 emite os estáticos em dist/<projeto>/browser
+COPY --from=build /app/dist/transporte-frontend/browser /usr/share/nginx/html
+
+EXPOSE 80
+
+# 127.0.0.1 (não "localhost"): dentro do container localhost pode resolver para
+# IPv6 (::1) e o nginx escuta só em IPv4, o que faria o healthcheck falhar.
+HEALTHCHECK --interval=30s --timeout=3s --retries=3 \
+  CMD wget -qO- http://127.0.0.1/ >/dev/null 2>&1 || exit 1
+
+CMD ["nginx", "-g", "daemon off;"]

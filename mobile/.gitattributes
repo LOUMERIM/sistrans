@@ -1,0 +1,12 @@
+# Fontes do app: sempre LF (evita CRLF no checkout Windows quebrar o Metro/tooling).
+*.ts   text eol=lf
+*.tsx  text eol=lf
+*.js   text eol=lf
+*.jsx  text eol=lf
+*.json text eol=lf
+*.md   text eol=lf
+*.env  text eol=lf
+# Scripts Windows: CRLF.
+*.bat  text eol=crlf
+*.cmd  text eol=crlf
+*.ps1  text eol=crlf

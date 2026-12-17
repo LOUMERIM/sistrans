@@ -1,0 +1,40 @@
+# =====================================================================
+#  Normalização de fim de linha — ESSENCIAL para rodar no Windows.
+#
+#  Sem isto, o Git no Windows (autocrlf) converte arquivos para CRLF, e
+#  CRLF quebra scripts/configs DENTRO dos containers Linux — o sintoma
+#  clássico é "bad interpreter: No such file or directory" ou o nginx/
+#  Traccar não subir. Forçamos LF nos arquivos que rodam no Linux.
+# =====================================================================
+
+# Padrão: detecta texto e usa LF no working tree (inclusive no Windows).
+* text=auto eol=lf
+
+# Arquivos que EXECUTAM dentro de containers Linux — sempre LF:
+*.sh          text eol=lf
+Dockerfile*   text eol=lf
+*.yml         text eol=lf
+*.yaml        text eol=lf
+*.conf        text eol=lf
+*.xml         text eol=lf
+*.properties  text eol=lf
+gradlew       text eol=lf
+.env          text eol=lf
+.env.example  text eol=lf
+
+# Scripts NATIVOS do Windows — mantêm CRLF:
+*.bat  text eol=crlf
+*.cmd  text eol=crlf
+*.ps1  text eol=crlf
+
+# Binários — nunca normalizar (evita corromper):
+*.jar   binary
+*.png   binary
+*.jpg   binary
+*.jpeg  binary
+*.gif   binary
+*.ico   binary
+*.woff  binary
+*.woff2 binary
+*.ttf   binary
+*.eot   binary
